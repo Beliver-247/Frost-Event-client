@@ -13,9 +13,21 @@ type Item = {
   content: string
   text_align: 'left' | 'center' | 'justify'
   two_columns?: boolean
+  content_left?: string | null
+  content_right?: string | null
 }
 
-type FormData = Omit<Item, 'id'> & { id?: string }
+type ContentField = 'content' | 'content_left' | 'content_right'
+type FormData = Omit<Item, 'id' | 'content_left' | 'content_right'> & {
+  id?: string
+  content_left: string
+  content_right: string
+  manual_columns: boolean
+}
+
+function joinColumns(left: string, right: string) {
+  return [left, right].map(value => value.trim()).filter(Boolean).join('\n\n')
+}
 
 const emptyForm: FormData = {
   order_index: 1,
@@ -25,6 +37,9 @@ const emptyForm: FormData = {
   content: '',
   text_align: 'left',
   two_columns: false,
+  content_left: '',
+  content_right: '',
+  manual_columns: false,
 }
 
 export default function ItemsManagerPage() {
@@ -34,7 +49,8 @@ export default function ItemsManagerPage() {
   const [showForm, setShowForm] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
-  const contentHistory = useRef<string[]>([])
+  const contentHistory = useRef<FormData[]>([])
+  const activeContentField = useRef<ContentField>('content')
 
   useEffect(() => {
     (async () => {
@@ -63,14 +79,22 @@ export default function ItemsManagerPage() {
     const maxOrder = items.length ? Math.max(...items.map(i => i.order_index)) : 0
     setEditing({ ...emptyForm, order_index: maxOrder + 1 })
     contentHistory.current = []
+    activeContentField.current = 'content'
     setShowForm(true)
     setError(null)
     setSuccess(null)
   }
 
   function openEdit(item: Item) {
-    setEditing({ ...item })
+    const manualColumns = item.content_left != null || item.content_right != null
+    setEditing({
+      ...item,
+      content_left: item.content_left ?? (item.two_columns ? item.content : ''),
+      content_right: item.content_right ?? '',
+      manual_columns: manualColumns,
+    })
     contentHistory.current = []
+    activeContentField.current = item.two_columns ? 'content_left' : 'content'
     setShowForm(true)
     setError(null)
     setSuccess(null)
@@ -84,34 +108,87 @@ export default function ItemsManagerPage() {
   }
 
   function insertMarkdown(tag: string) {
-    const textarea = document.querySelector('textarea') as HTMLTextAreaElement
+    const field = activeContentField.current
+    const textarea = document.querySelector<HTMLTextAreaElement>(`textarea[name="${field}"]`)
     if (!textarea || !editing) return
     const start = textarea.selectionStart
     const end = textarea.selectionEnd
-    const selected = editing.content.substring(start, end)
-    const before = editing.content.substring(0, start)
-    const after = editing.content.substring(end)
+    const content = editing[field]
+    const selected = content.substring(start, end)
+    const before = content.substring(0, start)
+    const after = content.substring(end)
     const wrapper = tag === 'bold' ? '**' : '*'
-    contentHistory.current.push(editing.content)
-    setEditing({ ...editing, content: before + wrapper + selected + wrapper + after })
+    contentHistory.current.push({ ...editing })
+    setEditing({
+      ...editing,
+      [field]: before + wrapper + selected + wrapper + after,
+      ...(field !== 'content' ? { manual_columns: true } : {}),
+    })
     setTimeout(() => { 
       textarea.focus()
       textarea.setSelectionRange(start + wrapper.length, end + wrapper.length) 
     }, 10)
   }
 
-  function handleContentChange(value: string) {
+  function handleContentChange(field: ContentField, value: string) {
     if (!editing) return
-    contentHistory.current.push(editing.content)
-    setEditing({ ...editing, content: value })
+    contentHistory.current.push({ ...editing })
+    setEditing({
+      ...editing,
+      [field]: value,
+      ...(field !== 'content' ? { manual_columns: true } : {}),
+    })
   }
 
   function undoContent() {
     if (!editing) return
     const prev = contentHistory.current.pop()
     if (prev !== undefined) {
-      setEditing({ ...editing, content: prev })
+      setEditing(prev)
     }
+  }
+
+  function toggleTwoColumns(enabled: boolean) {
+    if (!editing) return
+    if (enabled) {
+      activeContentField.current = 'content_left'
+      setEditing({
+        ...editing,
+        two_columns: true,
+        content_left: editing.content,
+        content_right: '',
+        manual_columns: true,
+      })
+      return
+    }
+
+    activeContentField.current = 'content'
+    setEditing({
+      ...editing,
+      two_columns: false,
+      content: (editing.manual_columns ? joinColumns(editing.content_left, editing.content_right) : '') || editing.content,
+      content_left: '',
+      content_right: '',
+      manual_columns: false,
+    })
+  }
+
+  function handleTypeChange(type: Item['type']) {
+    if (!editing) return
+    if (type !== 'song' && editing.two_columns) {
+      activeContentField.current = 'content'
+      setEditing({
+        ...editing,
+        type,
+        two_columns: false,
+        content: (editing.manual_columns ? joinColumns(editing.content_left, editing.content_right) : '') || editing.content,
+        content_left: '',
+        content_right: '',
+        manual_columns: false,
+      })
+      return
+    }
+    setEditing({ ...editing, type })
   }
 
   async function saveItem() {
@@ -124,7 +201,11 @@ export default function ItemsManagerPage() {
       setError('Title is required')
       return
     }
-    if (editing.type === 'song' && !editing.content.trim()) {
+    const twoColumnSong = editing.type === 'song' && Boolean(editing.two_columns)
+    const leftContent = editing.content_left.trim()
+    const rightContent = editing.content_right.trim()
+    const useManualColumns = twoColumnSong && editing.manual_columns
+    if (editing.type === 'song' && (useManualColumns ? !leftContent && !rightContent : !editing.content.trim())) {
       setError('Content is required for songs')
       return
     }
@@ -145,9 +226,11 @@ export default function ItemsManagerPage() {
       title: editing.title.trim(),
       type: editing.type,
       language: editing.language,
-      content: editing.content.trim(),
+      content: useManualColumns ? joinColumns(leftContent, rightContent) : editing.content.trim(),
       text_align: editing.text_align,
-      two_columns: editing.type === 'song' && Boolean(editing.two_columns),
+      two_columns: twoColumnSong,
+      content_left: useManualColumns ? leftContent : null,
+      content_right: useManualColumns ? rightContent : null,
     }
 
     // Normalize target index
@@ -270,7 +353,7 @@ export default function ItemsManagerPage() {
               <label className="block text-sm text-slate-300 mb-1">Type *</label>
               <select
                 value={editing.type}
-                onChange={(e) => setEditing({ ...editing, type: e.target.value as any })}
+                onChange={(e) => handleTypeChange(e.target.value as Item['type'])}
                 className="w-full rounded bg-white/10 px-3 py-2"
               >
                 <option value="song">Song</option>
@@ -320,7 +403,7 @@ export default function ItemsManagerPage() {
               <input
                 type="checkbox"
                 checked={Boolean(editing.two_columns)}
-                onChange={(e) => setEditing({ ...editing, two_columns: e.target.checked })}
+                onChange={(e) => toggleTwoColumns(e.target.checked)}
                 className="mt-1"
               />
               <span>
@@ -330,7 +413,9 @@ export default function ItemsManagerPage() {
             </label>
           )}
           <div>
-            <label className="block text-sm text-slate-300 mb-1">Content (Lyrics/Text) *</label>
+            <label className="block text-sm text-slate-300 mb-1">
+              {editing.two_columns ? 'Lyrics by Column *' : 'Content (Lyrics/Text) *'}
+            </label>
             <div className="flex gap-2 mb-2">
               <button
                 type="button"
@@ -358,13 +443,37 @@ export default function ItemsManagerPage() {
                 Undo
               </button>
             </div>
-            <textarea
-              value={editing.content}
-              onChange={(e) => handleContentChange(e.target.value)}
-              className="w-full rounded bg-white/10 px-3 py-2 font-mono text-sm"
-              rows={12}
-              placeholder="Paste lyrics or text here. Use line breaks for verses."
-            />
+            {editing.two_columns ? (
+              <div className="grid gap-4 md:grid-cols-2">
+                {([
+                  ['content_left', 'Left column'],
+                  ['content_right', 'Right column'],
+                ] as const).map(([field, label]) => (
+                  <label key={field} className="block text-sm text-slate-300">
+                    {label}
+                    <textarea
+                      name={field}
+                      value={editing[field]}
+                      onFocus={() => { activeContentField.current = field }}
+                      onChange={(e) => handleContentChange(field, e.target.value)}
+                      className="mt-1 w-full rounded bg-white/10 px-3 py-2 font-mono text-sm"
+                      rows={12}
+                      placeholder={`Enter lyrics for the ${label.toLowerCase()}.`}
+                    />
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <textarea
+                name="content"
+                value={editing.content}
+                onFocus={() => { activeContentField.current = 'content' }}
+                onChange={(e) => handleContentChange('content', e.target.value)}
+                className="w-full rounded bg-white/10 px-3 py-2 font-mono text-sm"
+                rows={12}
+                placeholder="Paste lyrics or text here. Use line breaks for verses."
+              />
+            )}
             <p className="text-xs text-slate-400 mt-1">Formatting: **bold**, *italic*. Use blank lines to separate verses. Supports Sinhala Unicode.</p>
           </div>
           <div className="flex gap-3">
