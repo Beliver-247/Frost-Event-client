@@ -15,6 +15,7 @@ type Item = {
   language: 'si' | 'en'
   content: string
   text_align?: 'left' | 'center' | 'justify'
+  two_columns?: boolean
 }
 
 function LivePageContent() {
@@ -157,7 +158,10 @@ function LivePageContent() {
                   animate={{ opacity: 1 }}
                   transition={{ duration: 0.35, ease: 'easeOut', delay: shouldReduceMotion ? 0 : 0.05 }}
                 >
-                  <div dangerouslySetInnerHTML={{ __html: renderContent(item.content) }} />
+                  <div
+                    className={item.type === 'song' && item.two_columns ? 'song-two-columns' : undefined}
+                    dangerouslySetInnerHTML={{ __html: renderContent(item.content) }}
+                  />
                 </motion.div>
               </article>
             </motion.div>

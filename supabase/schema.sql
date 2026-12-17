@@ -13,7 +13,8 @@ create table if not exists public.items (
   title text not null,
   type text not null check (type in ('song','speech','reading','announcement')),
   language text not null check (language in ('si','en')),
-  content text not null
+  content text not null,
+  two_columns boolean not null default false
 );
 
 -- Show state (singleton row id=1)
