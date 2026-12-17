@@ -6,8 +6,8 @@ export const metadata: Metadata = {
   title: 'Frost 25',
   description: 'Live lyrics and items for the carols show',
   icons: {
-    icon: '/Frost Logo - 2025 Gold.png',
-    apple: '/Frost Logo - 2025 Gold.png',
+    icon: '/Frost Logo - 2026 Gold.png',
+    apple: '/Frost Logo - 2026 Gold.png',
   },
 }
 

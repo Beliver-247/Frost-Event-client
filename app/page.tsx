@@ -10,7 +10,7 @@ export default function WelcomePage() {
       <div className="mx-auto max-w-3xl text-center pt-10 pb-16">
         <div className="mx-auto mb-6 flex justify-center">
           <div className="hero-logo-in">
-            <Image src="/Frost Logo - 2025 Gold.png" alt="Event Logo" width={400} height={400} priority className="h-[400px] w-[400px] object-contain drop-shadow" />
+            <Image src="/Frost Logo - 2026 Gold.png" alt="Event Logo" width={400} height={400} priority className="h-[400px] w-[400px] object-contain drop-shadow" />
           </div>
         </div>
         {/* <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">
