@@ -19,6 +19,17 @@ html, body {
   background-color: var(--surface);
 }
 
+.song-two-columns {
+  column-count: 1;
+}
+
+@media (min-width: 768px) {
+  .song-two-columns {
+    column-count: 2;
+    column-gap: 2rem;
+  }
+}
+
 /* Animated gradient background with reduced motion respect */
 .animated-bg {
   background-image: radial-gradient(1200px circle at 20% 0%, color-mix(in srgb, var(--emerald-depths) 45%, transparent), transparent 40%), radial-gradient(800px circle at 80% 100%, color-mix(in srgb, var(--deep-crimson) 28%, transparent), transparent 40%);

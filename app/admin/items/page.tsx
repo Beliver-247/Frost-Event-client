@@ -12,6 +12,7 @@ type Item = {
   language: 'si' | 'en'
   content: string
   text_align: 'left' | 'center' | 'justify'
+  two_columns?: boolean
 }
 
 type FormData = Omit<Item, 'id'> & { id?: string }
@@ -23,6 +24,7 @@ const emptyForm: FormData = {
   language: 'en',
   content: '',
   text_align: 'left',
+  two_columns: false,
 }
 
 export default function ItemsManagerPage() {
@@ -145,6 +147,7 @@ export default function ItemsManagerPage() {
       language: editing.language,
       content: editing.content.trim(),
       text_align: editing.text_align,
+      two_columns: editing.type === 'song' && Boolean(editing.two_columns),
     }
 
     // Normalize target index
@@ -312,6 +315,20 @@ export default function ItemsManagerPage() {
               <option value="justify">Justify</option>
             </select>
           </div>
+          {editing.type === 'song' && (
+            <label className="flex items-start gap-3 text-sm text-slate-300">
+              <input
+                type="checkbox"
+                checked={Boolean(editing.two_columns)}
+                onChange={(e) => setEditing({ ...editing, two_columns: e.target.checked })}
+                className="mt-1"
+              />
+              <span>
+                Display lyrics in two columns
+                <span className="block text-xs text-slate-400">On narrow screens, lyrics remain in one column.</span>
+              </span>
+            </label>
+          )}
           <div>
             <label className="block text-sm text-slate-300 mb-1">Content (Lyrics/Text) *</label>
             <div className="flex gap-2 mb-2">
